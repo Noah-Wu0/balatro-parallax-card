@@ -1,0 +1,578 @@
+:root {
+  --bg-0: #07080d;
+  --bg-1: #0e111b;
+  --glass-bg: rgba(24, 27, 38, 0.56);
+  --glass-bg-active: rgba(245, 185, 56, 0.18);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --text-main: #f4f6fb;
+  --text-soft: rgba(244, 246, 251, 0.66);
+  --text-muted: rgba(244, 246, 251, 0.44);
+  --accent: #f5b938;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-0);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+.deck-root {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, var(--bg-1) 0%, var(--bg-0) 76%);
+}
+
+/* Layer 0: Ambient aura tinted by active card */
+.deck-aura {
+  position: fixed;
+  inset: -14%;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    ellipse 64% 52% at 50% 56%,
+    var(--aura-tint, rgba(245, 185, 56, 0.16)) 0%,
+    transparent 68%
+  );
+  transition: opacity 420ms ease;
+}
+
+.table-felt {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse 90% 48% at 50% 100%, rgba(255, 255, 255, 0.03) 0%, transparent 70%),
+    radial-gradient(circle at 50% 50%, transparent 56%, rgba(0, 0, 0, 0.44) 100%);
+}
+
+/* Layer 1: Table Stage — intentionally NO z-index / transform / isolation so children participate in root stacking order */
+.table-stage {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+}
+
+/* Upper-left Deck Anchor (Card Dealer origin) */
+.deck-anchor {
+  position: fixed;
+  top: calc(var(--safe-top) + 64px);
+  left: calc(var(--safe-left) + 20px);
+  z-index: 8;
+  width: var(--deck-w, 72px);
+  height: var(--deck-h, 105px);
+  padding: 0;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity 260ms ease, transform 220ms ease, border-color 220ms ease, background 220ms ease;
+}
+
+.deck-anchor:active {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .deck-anchor:hover {
+    border-color: rgba(245, 185, 56, 0.42);
+    background: rgba(245, 185, 56, 0.06);
+    color: var(--text-soft);
+  }
+}
+
+.deck-ghost-stack {
+  position: absolute;
+  inset: 4px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.035) 0 4px,
+    transparent 4px 9px
+  );
+  pointer-events: none;
+}
+
+.deck-anchor-label {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: inherit;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(7, 8, 13, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.deck-root.mode-inspect .deck-anchor,
+.deck-root.mode-deck .deck-anchor {
+  pointer-events: none;
+}
+
+/* Hand Caption (whisper-light title above the 4-card fan) */
+.hand-caption {
+  position: fixed;
+  left: 20px;
+  right: 20px;
+  top: var(--caption-top, 34%);
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 280ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.deck-root.mode-deck .hand-caption,
+.deck-root.mode-inspect .hand-caption {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.card-title {
+  margin: 0;
+  font-family: "Chakra Petch", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  font-size: clamp(19px, 4.9vw, 24px);
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  line-height: 1.2;
+  color: var(--text-main);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.hand-hint {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  transition: opacity 380ms ease;
+}
+
+.hand-hint.is-faded {
+  opacity: 0.45;
+}
+
+/* 4 Physical Dealer Cards Container (no stacking context!) */
+.hand-cards-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Individual Card Dealer Card */
+.dealer-card {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--hand-card-w, 118px);
+  height: var(--hand-card-h, 172px);
+  transform-origin: 50% 50%;
+  perspective: 960px;
+  will-change: transform, opacity;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.dealer-card.is-hero {
+  z-index: 32 !important;
+  pointer-events: none;
+}
+
+.dealer-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+  border-radius: 12px;
+}
+
+.dealer-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow:
+    0 14px 30px -10px rgba(0, 0, 0, 0.78),
+    0 3px 10px -2px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.14);
+  background: #10131e;
+}
+
+.dealer-face-front {
+  transform: rotateY(0deg);
+}
+
+.dealer-face-back {
+  transform: rotateY(180deg);
+}
+
+.dealer-face canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Soft physical foil sheen on focused hand card */
+.dealer-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 12px;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.04) 34%,
+    transparent 58%,
+    rgba(255, 224, 150, 0.14) 100%
+  );
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.dealer-card.is-focused .dealer-sheen {
+  opacity: 1;
+}
+
+.dealer-card.is-focused .dealer-face {
+  box-shadow:
+    0 22px 42px -10px rgba(0, 0, 0, 0.86),
+    0 0 0 1.5px rgba(245, 185, 56, 0.55),
+    0 0 26px -4px var(--card-glow, rgba(245, 185, 56, 0.34));
+}
+
+/* Tactile Long-Press Anticipation Ring (fills smoothly along card border while holding) */
+.press-ring {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.dealer-card.is-charging .press-ring {
+  opacity: 1;
+}
+
+.press-ring rect {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(245, 185, 56, 0.85));
+}
+
+/* Layer 2: Frosted Backdrop Blur Veil during Single-Card Inspect */
+.inspect-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 50% 44%,
+    rgba(10, 12, 20, 0.34) 0%,
+    rgba(6, 8, 15, 0.56) 100%
+  );
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  will-change: opacity;
+}
+
+.deck-root.mode-inspect .inspect-veil {
+  pointer-events: auto;
+}
+
+/* Layer 3: Full-bleed Live Three.js 3-Pass Stencil Portal Canvas */
+.deck-mount {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.deck-mount.is-live {
+  pointer-events: auto;
+}
+
+.deck-mount canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  touch-action: none;
+}
+
+/* Minimal Inspect Mode Footer Cue (zero cluttered toolbar buttons) */
+.inspect-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 0 20px calc(var(--safe-bottom) + 18px);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 260ms ease, transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.deck-root.mode-inspect .inspect-footer {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.inspect-title {
+  margin: 0;
+  font-family: "Chakra Petch", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  font-size: clamp(17px, 4.4vw, 21px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-main);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8);
+}
+
+.inspect-cue {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: var(--text-soft);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.72);
+}
+
+.swipe-pill {
+  margin-top: 4px;
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Loading Pill */
+.loading-badge {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 45;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(15, 18, 28, 0.86);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-soft);
+  pointer-events: none;
+}
+
+/* Minimal iOS Top Safe-Area Bar */
+.ios-top-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(var(--safe-top) + 10px) calc(var(--safe-right) + 14px) 8px calc(var(--safe-left) + 14px);
+  pointer-events: none;
+}
+
+.ios-top-left,
+.ios-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.icon-svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.icon-sm {
+  width: 17px;
+  height: 17px;
+}
+
+.icon-hit {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  color: var(--text-main);
+  text-decoration: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  touch-action: manipulation;
+  transition: transform 120ms ease, background 180ms ease, border-color 180ms ease;
+}
+
+.icon-hit:active {
+  transform: scale(0.92);
+}
+
+.icon-hit-tinted {
+  color: var(--accent);
+  border-color: rgba(245, 185, 56, 0.35);
+  background: var(--glass-bg-active);
+}
+
+.deck-index {
+  font-family: "Chakra Petch", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-soft);
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.gyro-pill {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 120ms ease, background 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.gyro-pill:active {
+  transform: scale(0.95);
+}
+
+.gyro-pill[aria-pressed="true"] {
+  background: var(--glass-bg-active);
+  border-color: rgba(245, 185, 56, 0.45);
+  color: var(--accent);
+}
+
+/* Ephemeral Toast */
+.toast {
+  position: fixed;
+  top: calc(var(--safe-top) + 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  max-width: min(86vw, 320px);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(16, 19, 30, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+.deck-root.is-embed .embed-hide {
+  display: none !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-hit:hover,
+  .gyro-pill:hover {
+    background: rgba(36, 41, 58, 0.72);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-aura,
+  .hand-caption,
+  .inspect-footer,
+  .icon-hit,
+  .gyro-pill,
+  .dealer-sheen,
+  .press-ring {
+    transition: none !important;
+  }
+}

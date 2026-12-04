@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 视差空间传送门卡牌 · 原型示意图</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='4' width='44' height='56' rx='8' fill='%230c0e17' stroke='%23f5b938' stroke-width='4'/%3E%3Cellipse cx='32' cy='32' rx='12' ry='18' fill='%2305060a' stroke='%2345c8ff' stroke-width='3'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="portal.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <main class="portal-root" id="portal-root">
+    <div id="three-mount" aria-label="3D 视差传送门卡牌交互视口，左键拖拽 360° 旋转视角，滚轮缩放"></div>
+    <div id="loading-pill" class="loading-pill">正在加载 3D 凤王模型与视差空间...</div>
+
+    <!-- Top-left HUD -->
+    <header class="hud-bar">
+      <div class="brand-chip">
+        <span class="suit-mark" aria-hidden="true">❖</span>
+        <div class="brand-text">
+          <span class="brand-title">3D PORTAL PARALLAX CARD</span>
+          <span class="brand-sub" id="status-readout">Three.js Stencil Portal · 60 FPS</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button type="button" id="btn-schematic" class="hud-btn hud-btn-schematic" aria-pressed="false">
+          原理剖面示意图: 关
+        </button>
+        <button type="button" id="btn-flip" class="hud-btn">
+          翻面看卡背 (180°)
+        </button>
+        <button type="button" id="btn-collapse" class="hud-btn">
+          收起面板
+        </button>
+        <a href="mobile-deck.html" class="hud-btn" style="border-color:rgba(245,185,56,0.65);color:#ffeab0;">
+          iPhone 陀螺仪卡册 ↗
+        </a>
+        <a href="index.html" class="hud-btn hud-btn-back">← 返回卡背台</a>
+      </div>
+    </header>
+
+    <!-- Bottom camera angle shortcuts -->
+    <nav class="cam-dock" aria-label="快捷视角检查">
+      <span class="cam-label">快捷视角:</span>
+      <button type="button" class="cam-btn is-active" data-view="hero">正面斜视 (看视差)</button>
+      <button type="button" class="cam-btn" data-view="edge">侧面 85° (验超薄不穿模)</button>
+      <button type="button" class="cam-btn" data-view="back">背面 180° (动态卡背)</button>
+      <button type="button" class="cam-btn" data-view="cutaway">剖面侧后 (看半圆碗原理)</button>
+    </nav>
+
+    <!-- Right-hand Inspector -->
+    <aside class="inspector" aria-label="视差空间示意图控制台">
+      <div class="inspector-head">
+        <div class="head-row">
+          <h1>视差空间示意图台</h1>
+          <span class="badge-pill">Step 1 · Stencil Portal</span>
+        </div>
+        <p class="head-desc">
+          等价复现视频中 Blender 光线传送 BSDF：卡片正面写入模板缓冲作为任意门，内部嵌套真实 3D 模型与半圆发光穹顶；背面实时运行 Balatro 经典卡背。
+        </p>
+      </div>
+
+      <div class="inspector-body">
+        <h2 class="section-title">展示模式（成片 vs 原理示意图）</h2>
+        <div class="seg-row">
+          <button type="button" id="mode-final" class="seg-btn" aria-pressed="true">
+            成片模式 (Stencil 遮罩)
+          </button>
+          <button type="button" id="mode-xray" class="seg-btn" aria-pressed="false">
+            剖面示意图 (透视半圆碗)
+          </button>
+        </div>
+
+        <div class="schematic-callout" id="schematic-callout">
+          <strong>当前：成片模式</strong> — 视线仅通过卡牌正面窗口看到内部 3D 空间。点下方<strong>「侧面 85°」</strong>可验证侧面薄如纸片、绝不穿模；点<strong>「剖面示意图」</strong>可立刻透视背后的真实 3D 模型与半圆漩涡穹顶！
+        </div>
+
+        <h2 class="section-title">内部 3D 主体模型（GitHub 开源 GLB）</h2>
+        <div class="seg-row">
+          <button type="button" id="model-hooh" class="seg-btn" aria-pressed="true">
+            Ho-Oh 凤王 (视频同款)
+          </button>
+          <button type="button" id="model-parrot" class="seg-btn" aria-pressed="false">
+            振翅飞鸟 (骨骼动画)
+          </button>
+        </div>
+
+        <label class="upload-label">
+          <span>+ 拖入/上传自定义 .glb / .gltf 模型</span>
+          <input type="file" id="upload-glb" accept=".glb,.gltf" />
+        </label>
+
+        <h2 class="section-title">半圆穹顶背景（视频小空间半圆）</h2>
+        <div class="seg-row">
+          <button type="button" id="dome-rainbow" class="seg-btn" aria-pressed="true">
+            彩虹星轨漩涡 (视频同款)
+          </button>
+          <button type="button" id="dome-balatro" class="seg-btn" aria-pressed="false">
+            Balatro 红蓝漩涡穹顶
+          </button>
+        </div>
+
+        <h2 class="section-title">层级开关</h2>
+        <div class="toggle-grid">
+          <label class="toggle-card" for="chk-ui">
+            <span class="toggle-name">表层卡面 UI</span>
+            <input type="checkbox" id="chk-ui" checked />
+            <span class="toggle-badge" id="badge-ui">开</span>
+          </label>
+          <label class="toggle-card" for="chk-sparks">
+            <span class="toggle-name">3D 景深星尘</span>
+            <input type="checkbox" id="chk-sparks" checked />
+            <span class="toggle-badge" id="badge-sparks">开</span>
+          </label>
+          <label class="toggle-card" for="chk-autorot">
+            <span class="toggle-name">轻微左右巡航</span>
+            <input type="checkbox" id="chk-autorot" />
+            <span class="toggle-badge" id="badge-autorot">关</span>
+          </label>
+          <label class="toggle-card" for="chk-rays">
+            <span class="toggle-name">光学视线辅助</span>
+            <input type="checkbox" id="chk-rays" />
+            <span class="toggle-badge" id="badge-rays">关</span>
+          </label>
+        </div>
+
+        <h2 class="section-title">视差空间参数</h2>
+        <div class="control-stack">
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="sl-depth">视差空间纵深 <code>model_z</code></label>
+              <output id="val-depth" class="slider-val">-1.05</output>
+            </div>
+            <input type="range" id="sl-depth" min="-2.2" max="-0.25" step="0.05" value="-1.05" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="sl-scale">3D 模型缩放 <code>model_scale</code></label>
+              <output id="val-scale" class="slider-val">1.25</output>
+            </div>
+            <input type="range" id="sl-scale" min="0.5" max="1.8" step="0.05" value="1.25" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="sl-yaw">模型朝向角 <code>model_yaw</code></label>
+              <output id="val-yaw" class="slider-val">26°</output>
+            </div>
+            <input type="range" id="sl-yaw" min="-180" max="180" step="2" value="26" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="sl-speed">穹顶漩涡流速 <code>swirl_speed</code></label>
+              <output id="val-speed" class="slider-val">1.00</output>
+            </div>
+            <input type="range" id="sl-speed" min="0.0" max="3.0" step="0.05" value="1.0" />
+          </div>
+        </div>
+      </div>
+
+      <footer class="inspector-foot">
+        <button type="button" id="btn-reset-cam" class="foot-btn">重置视角</button>
+        <button type="button" id="btn-toggle-schematic-foot" class="foot-btn foot-btn-gold">切换原理剖面</button>
+      </footer>
+    </aside>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <script type="module" src="js/portal-app.js"></script>
+</body>
+</html>

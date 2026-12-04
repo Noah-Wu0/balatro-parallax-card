@@ -1,0 +1,14 @@
+# Large local reference videos / audio
+*.mp4
+*.mov
+*.wav
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+
+# Local workspace / agent harness metadata
+.pi-glla/
+.harness.toml
+PROJECT.md
+AGENTS.md

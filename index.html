@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BALATRO SHADER LAB · 经典卡背与原作漩涡定制台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='4' width='44' height='56' rx='8' fill='%230c0e17' stroke='%23f5b938' stroke-width='4'/%3E%3Cellipse cx='32' cy='32' rx='12' ry='18' fill='%2305060a' stroke='%23ef534a' stroke-width='3'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="stage-root">
+    <!-- Physical Collector Card Stage / Fullscreen WebGL Stage -->
+    <div id="card-stage" class="card-stage">
+      <div id="studio-aura" class="studio-aura" aria-hidden="true"></div>
+
+      <div id="tilt-card-scene" class="tilt-card-scene">
+        <div id="card-shadow" class="card-shadow" aria-hidden="true"></div>
+        <div id="tilt-card" class="tilt-card">
+          <canvas
+            id="gl-canvas"
+            class="gl-canvas"
+            aria-label="经典 59:86 动态卡背与 Balatro 实时漩涡画布，悬停体验 3D 物理倾角，拖拽平移漩涡中心，双击归零"
+          ></canvas>
+          <div class="card-linen" aria-hidden="true"></div>
+          <div class="card-sheen" aria-hidden="true"></div>
+          <div id="card-glare" class="card-glare" aria-hidden="true"></div>
+          <div class="card-bevel" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WebGL error fallback banner -->
+    <div id="error-banner" class="error-banner" role="alert" hidden></div>
+
+    <!-- Top-left minimal telemetry & quick controls -->
+    <header class="hud-bar" aria-label="画布状态与快捷操作">
+      <div class="brand-chip">
+        <span class="suit-mark" aria-hidden="true">♦</span>
+        <div class="brand-text">
+          <span class="brand-title">BALATRO SHADER LAB</span>
+          <span class="brand-sub" id="metrics-readout">WebGL2 · 60 FPS · 960×1400</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button
+          type="button"
+          id="btn-lock-card"
+          class="hud-btn hud-btn-lock"
+          aria-pressed="true"
+          title="锁定卡片尺寸、暖铜外框、中心位置与构图，切预设不变动卡背结构 (L)"
+        >
+          卡背: 已锁定
+        </button>
+
+        <button
+          type="button"
+          id="btn-card-mode"
+          class="hud-btn hud-btn-mode"
+          aria-pressed="true"
+          title="切换 经典卡背模式 / 全屏背景模式 (M)"
+        >
+          模式: 卡背
+        </button>
+
+        <button
+          type="button"
+          id="btn-play"
+          class="hud-btn"
+          aria-pressed="true"
+          title="播放 / 暂停 (Space)"
+        >
+          <span class="state-dot" aria-hidden="true"></span>
+          <span id="btn-play-label">运行中</span>
+        </button>
+
+        <button
+          type="button"
+          id="btn-step"
+          class="hud-btn"
+          title="单步前进 1/30 秒 (.)"
+        >
+          单帧 +
+        </button>
+
+        <button
+          type="button"
+          id="btn-crt-quick"
+          class="hud-btn"
+          aria-pressed="false"
+          title="切换 CRT 老电视后处理 (C)"
+        >
+          CRT: 关
+        </button>
+
+        <button
+          type="button"
+          id="btn-toggle-panel"
+          class="hud-btn hud-btn-accent"
+          aria-expanded="true"
+          aria-controls="inspector-drawer"
+          title="展开 / 收起调参台 (H)"
+        >
+          收起面板
+        </button>
+
+        <a href="portal-demo.html" class="hud-btn" style="text-decoration:none;border-color:rgba(60,208,112,0.55);color:#c2f5d4;">
+          3D 视差卡示意图 ↗
+        </a>
+      </div>
+    </header>
+
+    <!-- Subtle hint at bottom-left -->
+    <div class="canvas-hint" id="canvas-hint" aria-hidden="true">
+      卡片与卡背已锁定静止 · 仅鼠标悬停触发 3D 倾角与覆膜光泽 · L 锁/解卡背 · C 切 CRT · H 纯净视图
+    </div>
+
+    <!-- Right-hand floating inspector console -->
+    <aside
+      id="inspector-drawer"
+      class="inspector-drawer"
+      aria-label="卡背材质与 Balatro 着色器参数定制台"
+    >
+      <div class="inspector-header">
+        <div class="inspector-title-row">
+          <h1 class="inspector-heading">卡背与着色器台</h1>
+          <span class="precision-pill" title="59:86 实体弹簧 3D 倾角卡背 + Balatro 原作精度双 Pass 着色器">
+            59:86 · 3D 实体卡
+          </span>
+        </div>
+
+        <div class="tab-bar tab-bar-5" role="tablist" aria-label="参数分组">
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            id="tab-presets"
+            aria-selected="true"
+            aria-controls="panel-presets"
+            data-tab="presets"
+          >
+            预设
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            id="tab-card"
+            aria-selected="false"
+            aria-controls="panel-card"
+            data-tab="card"
+          >
+            卡背
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            id="tab-color"
+            aria-selected="false"
+            aria-controls="panel-color"
+            data-tab="color"
+          >
+            色彩
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            id="tab-vortex"
+            aria-selected="false"
+            aria-controls="panel-vortex"
+            data-tab="vortex"
+          >
+            漩涡
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            id="tab-crt"
+            aria-selected="false"
+            aria-controls="panel-crt"
+            data-tab="crt"
+          >
+            CRT
+          </button>
+        </div>
+      </div>
+
+      <div class="inspector-body">
+        <!-- TAB 1: Presets -->
+        <section
+          id="panel-presets"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-presets"
+        >
+          <div class="group-header">
+            <h2 class="group-title">卡背与主题方案</h2>
+            <button type="button" id="btn-copy-json" class="mini-btn">复制 JSON</button>
+          </div>
+          <p class="section-note">
+            默认「经典卡背 · 1:1 琥珀深渊」还原参考图的细密金琥珀螺旋、四角火网、倾斜黑洞与实体卡纸光泽；点下方可一键切换红蓝小丑牌嵌卡方案。
+          </p>
+          <div id="preset-grid" class="preset-grid"></div>
+        </section>
+
+        <!-- TAB 2: Card Back Material, Frame & Vortex Sculpt -->
+        <section
+          id="panel-card"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-card"
+          hidden
+        >
+          <div class="toggle-grid">
+            <label class="toggle-card" for="ctrl-card_mode">
+              <span class="toggle-copy">
+                <span class="toggle-name">实体卡背</span>
+                <code>card_mode</code>
+              </span>
+              <input type="checkbox" id="ctrl-card_mode" data-key="card_mode" checked />
+              <span class="toggle-badge" id="badge-card_mode">开</span>
+            </label>
+
+            <label class="toggle-card" for="ctrl-tilt_enabled">
+              <span class="toggle-copy">
+                <span class="toggle-name">3D 弹簧倾角</span>
+                <code>tilt_card</code>
+              </span>
+              <input type="checkbox" id="ctrl-tilt_enabled" data-key="tilt_enabled" checked />
+              <span class="toggle-badge" id="badge-tilt_enabled">开</span>
+            </label>
+          </div>
+
+          <div class="group-header">
+            <h2 class="group-title">3D 实体卡手感（Tilt Card）</h2>
+          </div>
+          <div class="control-stack">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-tilt_max">倾角幅度(度) <code>max_tilt</code></label>
+                <output id="val-tilt_max" class="slider-val">12.0</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-tilt_max"
+                data-key="tilt_max"
+                min="0.0"
+                max="24.0"
+                step="0.5"
+                value="12.0"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-glare_intensity">覆膜高光与光泽 <code>glare</code></label>
+                <output id="val-glare_intensity" class="slider-val">0.55</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-glare_intensity"
+                data-key="glare_intensity"
+                min="0.0"
+                max="1.0"
+                step="0.02"
+                value="0.55"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-card_scale">卡片展示缩放 <code>card_scale</code></label>
+                <output id="val-card_scale" class="slider-val">1.00</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-card_scale"
+                data-key="card_scale"
+                min="0.72"
+                max="1.15"
+                step="0.01"
+                value="1.0"
+              />
+            </div>
+          </div>
+
+          <div class="group-header">
+            <h2 class="group-title">做旧暖铜卡框</h2>
+            <div class="mini-btn-row">
+              <button type="button" id="btn-border-bronze" class="mini-btn">暖铜</button>
+              <button type="button" id="btn-border-match" class="mini-btn">随主色</button>
+              <button type="button" id="btn-border-obsidian" class="mini-btn">黑金</button>
+            </div>
+          </div>
+
+          <div class="swatch-grid">
+            <label class="swatch-card" for="ctrl-border_color">
+              <span class="swatch-meta">
+                <span class="swatch-name">卡背外框色调</span>
+                <code class="swatch-var">border_color</code>
+              </span>
+              <span class="swatch-input-wrap">
+                <input type="color" id="ctrl-border_color" data-key="border_color" value="#BD7138" />
+                <output class="swatch-hex" id="val-border_color">#BD7138</output>
+              </span>
+            </label>
+          </div>
+
+          <div class="control-stack" style="margin-top:8px;">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-border_width">边框厚度 <code>border_width</code></label>
+                <output id="val-border_width" class="slider-val">0.046</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-border_width"
+                data-key="border_width"
+                min="0.015"
+                max="0.11"
+                step="0.002"
+                value="0.046"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-border_feather">内缘羽化暗影 <code>border_feather</code></label>
+                <output id="val-border_feather" class="slider-val">0.024</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-border_feather"
+                data-key="border_feather"
+                min="0.004"
+                max="0.08"
+                step="0.002"
+                value="0.024"
+              />
+            </div>
+          </div>
+
+          <div class="group-header">
+            <h2 class="group-title">引力黑洞与吸积盘（物理运算）</h2>
+          </div>
+
+          <div class="control-stack">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-ribbon_mix">吸积螺旋丝带融合 <code>ribbon_mix</code></label>
+                <output id="val-ribbon_mix" class="slider-val">0.88</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-ribbon_mix"
+                data-key="ribbon_mix"
+                min="0.0"
+                max="1.0"
+                step="0.02"
+                value="0.88"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-ribbon_density">乌龟坐标螺旋密度 <code>ribbon_density</code></label>
+                <output id="val-ribbon_density" class="slider-val">6.20</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-ribbon_density"
+                data-key="ribbon_density"
+                min="2.5"
+                max="11.0"
+                step="0.1"
+                value="6.2"
+              />
+            </div>
+          </div>
+
+          <label class="toggle-card toggle-card-wide" for="ctrl-void_enabled" style="margin-top:8px;">
+            <span class="toggle-copy">
+              <span class="toggle-name">史瓦西引力视界 &amp; 帧拖拽</span>
+              <code>horizon · g = √(1 - R_s / r) 物理红移吞噬</code>
+            </span>
+            <input type="checkbox" id="ctrl-void_enabled" data-key="void_enabled" checked />
+            <span class="toggle-badge" id="badge-void_enabled">开</span>
+          </label>
+
+          <div class="control-stack">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-void_size">事件视界半径 <code>R_s</code></label>
+                <output id="val-void_size" class="slider-val">0.38</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-void_size"
+                data-key="void_size"
+                min="0.10"
+                max="0.58"
+                step="0.01"
+                value="0.38"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-void_softness">引力红移过渡带 <code>redshift_zone</code></label>
+                <output id="val-void_softness" class="slider-val">0.34</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-void_softness"
+                data-key="void_softness"
+                min="0.08"
+                max="0.85"
+                step="0.02"
+                value="0.34"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-void_angle">吸积盘倾角(弧度) <code>disk_angle</code></label>
+                <output id="val-void_angle" class="slider-val">-0.21</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-void_angle"
+                data-key="void_angle"
+                min="-0.75"
+                max="0.75"
+                step="0.02"
+                value="-0.21"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-void_rim">光子球透镜增亮 <code>photon_lens</code></label>
+                <output id="val-void_rim" class="slider-val">0.55</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-void_rim"
+                data-key="void_rim"
+                min="0.0"
+                max="1.2"
+                step="0.02"
+                value="0.55"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-vortex_aspect">漩涡纵向拉伸 <code>vortex_aspect</code></label>
+                <output id="val-vortex_aspect" class="slider-val">0.78</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-vortex_aspect"
+                data-key="vortex_aspect"
+                min="0.50"
+                max="1.25"
+                step="0.01"
+                value="0.78"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: Color & Lighting -->
+        <section
+          id="panel-color"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-color"
+          hidden
+        >
+          <div class="group-header">
+            <h2 class="group-title">三段式径向色环</h2>
+            <div class="mini-btn-row">
+              <button type="button" id="btn-swap-colors" class="mini-btn">互换主/高光色</button>
+              <button type="button" id="btn-rand-colors" class="mini-btn">随机配色</button>
+            </div>
+          </div>
+
+          <div class="swatch-grid">
+            <label class="swatch-card" for="ctrl-colour_1">
+              <span class="swatch-meta">
+                <span class="swatch-name">主丝带 / 主环色</span>
+                <code class="swatch-var">colour_1</code>
+              </span>
+              <span class="swatch-input-wrap">
+                <input type="color" id="ctrl-colour_1" data-key="colour_1" value="#B84B14" />
+                <output class="swatch-hex" id="val-colour_1">#B84B14</output>
+              </span>
+            </label>
+
+            <label class="swatch-card" for="ctrl-colour_2">
+              <span class="swatch-meta">
+                <span class="swatch-name">亮脊 / 中心色</span>
+                <code class="swatch-var">colour_2</code>
+              </span>
+              <span class="swatch-input-wrap">
+                <input type="color" id="ctrl-colour_2" data-key="colour_2" value="#FFC456" />
+                <output class="swatch-hex" id="val-colour_2">#FFC456</output>
+              </span>
+            </label>
+
+            <label class="swatch-card" for="ctrl-colour_3">
+              <span class="swatch-meta">
+                <span class="swatch-name">暗谷 / 深渊底色</span>
+                <code class="swatch-var">colour_3</code>
+              </span>
+              <span class="swatch-input-wrap">
+                <input type="color" id="ctrl-colour_3" data-key="colour_3" value="#0E0201" />
+                <output class="swatch-hex" id="val-colour_3">#0E0201</output>
+              </span>
+            </label>
+          </div>
+
+          <div class="group-header">
+            <h2 class="group-title">对比度与液态高光</h2>
+          </div>
+
+          <div class="control-stack">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-contrast">对比度 <code>contrast</code></label>
+                <output id="val-contrast" class="slider-val">4.10</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-contrast"
+                data-key="contrast"
+                min="0.6"
+                max="7.0"
+                step="0.05"
+                value="4.1"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-lighting">峰脊白金高光 <code>lighting</code></label>
+                <output id="val-lighting" class="slider-val">0.62</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-lighting"
+                data-key="lighting"
+                min="0.0"
+                max="1.2"
+                step="0.01"
+                value="0.62"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-mid_flash">中心脉冲耀光 <code>mid_flash</code></label>
+                <output id="val-mid_flash" class="slider-val">0.00</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-mid_flash"
+                data-key="mid_flash"
+                min="0.0"
+                max="0.8"
+                step="0.01"
+                value="0.0"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: Vortex & Warp -->
+        <section
+          id="panel-vortex"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-vortex"
+          hidden
+        >
+          <div class="toggle-grid">
+            <label class="toggle-card" for="ctrl-is_rotating">
+              <span class="toggle-copy">
+                <span class="toggle-name">持续旋转</span>
+                <code>is_rotating</code>
+              </span>
+              <input type="checkbox" id="ctrl-is_rotating" data-key="is_rotating" checked />
+              <span class="toggle-badge" id="badge-is_rotating">开</span>
+            </label>
+
+            <label class="toggle-card" for="ctrl-pixelate">
+              <span class="toggle-copy">
+                <span class="toggle-name">像素量化</span>
+                <code>pixelate</code>
+              </span>
+              <input type="checkbox" id="ctrl-pixelate" data-key="pixelate" />
+              <span class="toggle-badge" id="badge-pixelate">关</span>
+            </label>
+          </div>
+
+          <div class="group-header">
+            <h2 class="group-title">极坐标旋涡</h2>
+          </div>
+          <div class="control-stack">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-spin_rotation">旋转角速度 <code>spin_rotation</code></label>
+                <output id="val-spin_rotation" class="slider-val">-2.20</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-spin_rotation"
+                data-key="spin_rotation"
+                min="-10.0"
+                max="10.0"
+                step="0.1"
+                value="-2.2"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-spin_speed">流体搅动速度 <code>spin_speed</code></label>
+                <output id="val-spin_speed" class="slider-val">6.00</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-spin_speed"
+                data-key="spin_speed"
+                min="0.0"
+                max="24.0"
+                step="0.2"
+                value="6.0"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-spin_amount">径向扭力 <code>spin_amount</code></label>
+                <output id="val-spin_amount" class="slider-val">0.48</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-spin_amount"
+                data-key="spin_amount"
+                min="0.0"
+                max="1.2"
+                step="0.01"
+                value="0.48"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-spin_ease">旋涡缓动 <code>SPIN_EASE</code></label>
+                <output id="val-spin_ease" class="slider-val">1.15</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-spin_ease"
+                data-key="spin_ease"
+                min="0.1"
+                max="2.5"
+                step="0.05"
+                value="1.15"
+              />
+            </div>
+          </div>
+
+          <div class="group-header">
+            <h2 class="group-title">域扭曲核心（原作 `twist`）</h2>
+          </div>
+          <div class="control-stack">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-morph_a">斜拧形态因子 <code>a (原作 0.711)</code></label>
+                <output id="val-morph_a" class="slider-val">0.711</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-morph_a"
+                data-key="morph_a"
+                min="0.10"
+                max="1.60"
+                step="0.001"
+                value="0.711"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-iterations">域扭曲迭代次数 <code>iterations</code></label>
+                <output id="val-iterations" class="slider-val">5</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-iterations"
+                data-key="iterations"
+                min="1"
+                max="8"
+                step="1"
+                value="5"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-uv_scale">空间放大倍率 <code>uv_scale</code></label>
+                <output id="val-uv_scale" class="slider-val">30.0</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-uv_scale"
+                data-key="uv_scale"
+                min="6.0"
+                max="64.0"
+                step="0.5"
+                value="30.0"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-pixel_filter">像素颗粒密度 <code>pixel_filter</code></label>
+                <output id="val-pixel_filter" class="slider-val">900</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-pixel_filter"
+                data-key="pixel_filter"
+                min="96"
+                max="2000"
+                step="5"
+                value="900"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-offset_x">中心水平偏移 <code>offset.x</code></label>
+                <output id="val-offset_x" class="slider-val">0.00</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-offset_x"
+                data-key="offset_x"
+                min="-0.6"
+                max="0.6"
+                step="0.01"
+                value="0.0"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-offset_y">中心垂直偏移 <code>offset.y</code></label>
+                <output id="val-offset_y" class="slider-val">0.00</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-offset_y"
+                data-key="offset_y"
+                min="-0.6"
+                max="0.6"
+                step="0.01"
+                value="0.0"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: CRT Post-Processing -->
+        <section
+          id="panel-crt"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-crt"
+          hidden
+        >
+          <label class="toggle-card toggle-card-wide" for="ctrl-crt_enabled">
+            <span class="toggle-copy">
+              <span class="toggle-name">启用 CRT 扫描线后处理（Pass 2）</span>
+              <code>crt_enabled · 卡背模式仅作用于画心，全屏含曲率</code>
+            </span>
+            <input type="checkbox" id="ctrl-crt_enabled" data-key="crt_enabled" />
+            <span class="toggle-badge" id="badge-crt_enabled">关</span>
+          </label>
+
+          <div class="group-header">
+            <h2 class="group-title">玻璃曲率与圆角遮罩（全屏模式）</h2>
+          </div>
+          <div class="control-stack">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-distortion">桶形畸变曲率 <code>distortion_fac</code></label>
+                <output id="val-distortion" class="slider-val">0.075</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-distortion"
+                data-key="distortion"
+                min="0.0"
+                max="0.30"
+                step="0.005"
+                value="0.075"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-scale">画面缩放补偿 <code>scale_fac</code></label>
+                <output id="val-scale" class="slider-val">1.012</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-scale"
+                data-key="scale"
+                min="0.94"
+                max="1.12"
+                step="0.005"
+                value="1.012"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-feather">边缘羽化黑框 <code>feather_fac</code></label>
+                <output id="val-feather" class="slider-val">0.014</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-feather"
+                data-key="feather"
+                min="0.002"
+                max="0.08"
+                step="0.002"
+                value="0.014"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-vignette">四角玻璃暗角 <code>vignette</code></label>
+                <output id="val-vignette" class="slider-val">0.26</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-vignette"
+                data-key="vignette"
+                min="0.0"
+                max="0.9"
+                step="0.02"
+                value="0.26"
+              />
+            </div>
+          </div>
+
+          <div class="group-header">
+            <h2 class="group-title">扫描线、荧光与信号干扰</h2>
+          </div>
+          <div class="control-stack">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-scanlines">扫描线密度 <code>scanlines</code></label>
+                <output id="val-scanlines" class="slider-val">320</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-scanlines"
+                data-key="scanlines"
+                min="100"
+                max="680"
+                step="10"
+                value="320"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-crt_intensity">扫描线与栅格强度 <code>crt_intensity</code></label>
+                <output id="val-crt_intensity" class="slider-val">0.30</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-crt_intensity"
+                data-key="crt_intensity"
+                min="0.0"
+                max="1.0"
+                step="0.02"
+                value="0.30"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-bloom">荧光辉光 <code>bloom_fac</code></label>
+                <output id="val-bloom" class="slider-val">0.24</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-bloom"
+                data-key="bloom"
+                min="0.0"
+                max="1.0"
+                step="0.02"
+                value="0.24"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-chroma">RGB 色散偏移 <code>chroma</code></label>
+                <output id="val-chroma" class="slider-val">0.85</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-chroma"
+                data-key="chroma"
+                min="0.0"
+                max="4.0"
+                step="0.05"
+                value="0.85"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-glitch">横向信号抖动 <code>glitch_intensity</code></label>
+                <output id="val-glitch" class="slider-val">0.02</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-glitch"
+                data-key="glitch"
+                min="0.0"
+                max="0.8"
+                step="0.01"
+                value="0.02"
+              />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <label for="ctrl-noise">模拟噪点 <code>noise_fac</code></label>
+                <output id="val-noise" class="slider-val">0.018</output>
+              </div>
+              <input
+                type="range"
+                id="ctrl-noise"
+                data-key="noise"
+                min="0.0"
+                max="0.12"
+                step="0.002"
+                value="0.018"
+              />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Sticky footer utilities -->
+      <footer class="inspector-footer">
+        <button type="button" id="btn-reset" class="foot-btn">重置</button>
+        <button type="button" id="btn-copy-glsl" class="foot-btn">复制 GLSL</button>
+        <button type="button" id="btn-export-card" class="foot-btn foot-btn-gold" title="导出 1180×1720 纯净卡背高清透明圆角 PNG">导纯卡背</button>
+        <button type="button" id="btn-snapshot" class="foot-btn foot-btn-primary">存画布</button>
+      </footer>
+    </aside>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <script src="js/shaders.js"></script>
+  <script src="js/presets.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

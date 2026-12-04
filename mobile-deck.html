@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>3D 视差手牌 · iPhone 陀螺仪交互</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='4' width='44' height='56' rx='8' fill='%230c0e17' stroke='%23f5b938' stroke-width='4'/%3E%3Cellipse cx='32' cy='32' rx='12' ry='18' fill='%2305060a' stroke='%23ef534a' stroke-width='3'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="mobile-deck.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <main class="deck-root mode-deck" id="deck-root">
+    <!-- Layer 0: Ambient card-table atmosphere tinted by focused card -->
+    <div id="deck-aura" class="deck-aura" aria-hidden="true"></div>
+    <div class="table-felt" aria-hidden="true"></div>
+
+    <!-- Layer 1: Card Dealer Table (no stacking context so inspected card can rise above blur veil) -->
+    <section
+      id="table-stage"
+      class="table-stage"
+      aria-label="手牌桌面：轻扫四张手牌逐个放大，长按任意卡牌放大并启用陀螺仪赏析"
+    >
+      <!-- Upper-left face-down deck anchor (tap to collect & re-deal) -->
+      <button
+        type="button"
+        id="deck-anchor"
+        class="deck-anchor"
+        aria-label="重新发牌"
+        title="轻点收牌重发"
+      >
+        <span class="deck-ghost-stack" aria-hidden="true"></span>
+        <span class="deck-anchor-label">重发</span>
+      </button>
+
+      <!-- Whisper-light focused card title above the fanned hand -->
+      <div id="hand-caption" class="hand-caption" aria-live="polite">
+        <h1 id="card-title" class="card-title">Ho-Oh ex · 虹焰凤王</h1>
+        <p id="hand-hint" class="hand-hint">轻扫手牌 · 长按单卡 3D 赏析</p>
+      </div>
+
+      <!-- 4 Physical Card Dealer cards mounted dynamically by JS -->
+      <div id="hand-cards-layer" class="hand-cards-layer"></div>
+    </section>
+
+    <!-- Layer 2: Real Frosted Blur Backdrop Veil during Inspect Mode (blurs table & tucked cards below) -->
+    <div id="inspect-veil" class="inspect-veil" aria-hidden="true"></div>
+
+    <!-- Layer 3: Single-context Three.js 3-Pass Stencil Portal Stage (live 3D gyro card when inspecting) -->
+    <div
+      id="deck-mount"
+      class="deck-mount"
+      role="region"
+      aria-label="单卡 3D 赏析：晃动手机体验陀螺仪视差，轻点翻面查看动态卡背，向下滑回手牌"
+    ></div>
+
+    <!-- Minimal bottom whisper cue during Inspect Mode (zero desktop buttons) -->
+    <div id="inspect-footer" class="inspect-footer" aria-hidden="true">
+      <h2 id="inspect-title" class="inspect-title">Ho-Oh ex · 虹焰凤王</h2>
+      <p id="inspect-cue" class="inspect-cue">轻点翻面 · 向下轻扫回手牌</p>
+      <span class="swipe-pill" aria-hidden="true"></span>
+    </div>
+
+    <!-- Loading state -->
+    <div id="loading-badge" class="loading-badge" role="status" aria-live="polite">
+      载入 3D 卡组…
+    </div>
+
+    <!-- Minimal iOS Safe-Area Top Bar (44x44pt+ targets, zero wrapping, left 24px edge untouched) -->
+    <header class="ios-top-bar">
+      <div class="ios-top-left">
+        <a href="portal-demo.html" class="icon-hit embed-hide" aria-label="返回 3D 示意图">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </a>
+        <span class="deck-index" id="deck-counter" aria-live="polite">4 张手牌</span>
+      </div>
+
+      <div class="ios-top-right">
+        <button
+          type="button"
+          id="btn-gyro"
+          class="gyro-pill"
+          aria-pressed="false"
+        >
+          <svg class="icon-svg icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <ellipse cx="12" cy="12" rx="9" ry="3.8" />
+            <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+          </svg>
+          <span id="btn-gyro-label">开启陀螺仪</span>
+        </button>
+
+        <button
+          type="button"
+          id="btn-recenter"
+          class="icon-hit icon-hit-tinted"
+          hidden
+          aria-label="以当前握持角度校准陀螺仪中心"
+          title="校准握持中心"
+        >
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Ephemeral feedback banner (below Dynamic Island) -->
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <script type="module" src="js/mobile-deck.js"></script>
+</body>
+</html>
